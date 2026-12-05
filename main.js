@@ -321,15 +321,9 @@ function buildTopHeart() {
     color: 0xff9fc4, size: 0.13, map: radialTexture("rgba(255,255,255,1)", "rgba(255,160,200,0.4)", "rgba(255,120,180,0)"),
     transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false,
   });
-  // User-provided Kitty sticker replaces the original heart topper.
+  // The screen-aligned Kitty button follows this topper, keeping the image
+  // crisp on phones while avoiding an extra WebGL texture.
   geo.dispose(); mat.dispose();
-  const kittyTexture = new THREE.TextureLoader().load("./kitty.png");
-  kittyTexture.colorSpace = THREE.SRGBColorSpace;
-  const kitty = new THREE.Sprite(new THREE.SpriteMaterial({ map: kittyTexture, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
-  kitty.scale.set(2.3, 2.3, 1);
-  kitty.position.z = 0.5;
-  kitty.renderOrder = 20;
-  heartGroup.add(kitty);
   heartGroup.position.set(0, TREE_BOTTOM + TREE_H + 0.55, 0);
 
   heartLight = new THREE.PointLight(0xffb0cf, 3.5, 22, 1.8);
