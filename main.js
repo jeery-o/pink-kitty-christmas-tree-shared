@@ -325,9 +325,10 @@ function buildTopHeart() {
   geo.dispose(); mat.dispose();
   const kittyTexture = new THREE.TextureLoader().load("./kitty.png");
   kittyTexture.colorSpace = THREE.SRGBColorSpace;
-  const kitty = new THREE.Sprite(new THREE.SpriteMaterial({ map: kittyTexture, transparent: true, depthWrite: false, toneMapped: false }));
-  kitty.scale.set(2.0, 2.0, 1);
-  kitty.position.z = 0.1;
+  const kitty = new THREE.Sprite(new THREE.SpriteMaterial({ map: kittyTexture, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
+  kitty.scale.set(2.3, 2.3, 1);
+  kitty.position.z = 0.5;
+  kitty.renderOrder = 20;
   heartGroup.add(kitty);
   heartGroup.position.set(0, TREE_BOTTOM + TREE_H + 0.55, 0);
 
@@ -336,7 +337,7 @@ function buildTopHeart() {
 
   heartGlow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: radialTexture("rgba(255,225,240,0.95)", "rgba(255,150,195,0.4)", "rgba(255,120,180,0)"),
-    color: 0xffc8de, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85,
+    color: 0xffc8de, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.4,
   }));
   heartGlow.scale.set(3.6, 3.6, 1);
   heartGroup.add(heartGlow);
@@ -344,7 +345,7 @@ function buildTopHeart() {
   // 第二层更大更淡的外晕，营造柔和光雾
   const heartAura = new THREE.Sprite(new THREE.SpriteMaterial({
     map: radialTexture("rgba(255,200,225,0.5)", "rgba(255,140,190,0.18)", "rgba(255,120,180,0)"),
-    color: 0xffd0e2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5,
+    color: 0xffd0e2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.25,
   }));
   heartAura.scale.set(6.2, 6.2, 1);
   heartGroup.add(heartAura);
@@ -550,7 +551,7 @@ function animate() {
   // 心形呼吸（跟随整体淡出）
   const pulse = 0.85 + 0.15 * Math.sin(time * 2.1);
   heartLight.intensity = (2.8 + pulse * 1.2) * fadeCur;
-  heartGlow.material.opacity = (0.6 + pulse * 0.3) * fadeCur;
+  heartGlow.material.opacity = (0.22 + pulse * 0.18) * fadeCur;
   heartGlow.scale.setScalar(3.0 + pulse * 0.5);
   heartGroup.rotation.z = Math.sin(time * 0.5) * 0.06;
 

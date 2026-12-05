@@ -358,7 +358,7 @@ function setStatus(text, kind = "") {
 }
 
 async function loadHandModel() {
-  setStatus("正在准备手势识别…");
+  setStatus("正在加载手势识别，首次打开可能需要一些时间…");
   const opts = (delegate) => ({
     baseOptions: { modelAssetPath: "./hand_landmarker.task", delegate },
     numHands: 2,
@@ -368,23 +368,28 @@ async function loadHandModel() {
     minTrackingConfidence: 0.5,
   });
   try {
-    // 本地 WASM 目录；自动探测 SIMD 支持并加载对应文件
-    const vision = await FilesetResolver.forVisionTasks(".");
-    try {
-      handLandmarker = await HandLandmarker.createFromOptions(vision, opts("GPU"));
-    } catch (e) {
-      console.warn("GPU 推理不可用，回退 CPU", e);
-      // GPU 失败后需要重新获取 wasm 文件集，否则 GPU 上下文可能已污染
-      const visionCpu = await FilesetResolver.forVisionTasks(".");
-      handLandmarker = await HandLandmarker.createFromOptions(visionCpu, opts("CPU"));
+    // Safari 与圣诞树共用 GPU 时可能卡住；iPhone 先用 CPU 识别手势。
+    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const delegates = isIOS ? ["CPU", "GPU"] : ["GPU", "CPU"];
+    let lastError;
+    for (const delegate of delegates) {
+      try {
+        const vision = await FilesetResolver.forVisionTasks(".");
+        handLandmarker = await HandLandmarker.createFromOptions(vision, opts(delegate));
+        break;
+      } catch (error) {
+        lastError = error;
+        console.warn(`手势识别 ${delegate} 初始化失败`, error);
+      }
     }
+    if (!handLandmarker) throw lastError || new Error("model unavailable");
     modelOk = true;
-    setStatus("手势识别已就绪 · 点击开启摄像头", "ready");
+    setStatus("手势识别已就绪 · 试试握拳或张开", "ready");
   } catch (err) {
     console.error("手势模型加载失败", err);
     modelOk = false;
-    setStatus("手势模型加载失败 · 请刷新重试或使用漫游模式", "error");
-    showToast("手势模型加载失败，请刷新页面重试", 4500);
+    setStatus("手势识别未能加载，可先拖动旋转圣诞树", "error");
+    showToast("手势识别加载失败，可先用触摸操作", 5000);
   }
   return modelOk;
 }
@@ -1249,41 +1254,58 @@ function enterExperience(withCamera) {
 
 let cameraStarting = false;
 async function startCamera() {
-  if (stream) { enterExperience(true); startLoop(); return; }
+  if (stream) {
+    enterExperience(true);
+    if (handLandmarker) startLoop();
+    return;
+  }
   if (cameraStarting) return;
   cameraStarting = true;
-  els.startLabel.textContent = "正在开启…";
+  els.startLabel.textContent = "正在请求权限…";
+  setStatus("请在 Safari 弹窗中允许使用摄像头");
+  const permissionHint = setTimeout(() => {
+    setStatus("如果没有弹出授权，请在 Safari 的网站设置中允许摄像头", "error");
+  }, 8000);
 
-  // 必须在点击事件中立刻发起权限请求：不能先等待模型，否则部分手机浏览器会丢失用户手势。
-  const cameraRequest = requestCamera(navigator.mediaDevices);
+  // 权限请求必须直接由点击触发，不能先等待模型。
   let acquired = null;
   try {
-    acquired = await cameraRequest;
+    acquired = await requestCamera(navigator.mediaDevices);
+    clearTimeout(permissionHint);
     els.webcam.srcObject = acquired;
+    els.cameraPanel.classList.add("is-visible");
+    els.cameraPanel.classList.remove("is-collapsed");
+    els.startLabel.textContent = "正在启动画面…";
     await els.webcam.play();
-    if (!handLandmarker) {
-      setStatus("摄像头已开启，正在准备手势识别…");
-      showToast("摄像头已开启，正在准备手势识别…", 6000);
-      const ok = await Promise.race([loadHandModel(), new Promise(resolve => setTimeout(() => resolve(false), 45000))]);
-      if (!ok || !handLandmarker) {
-        throw Object.assign(new Error("model unavailable"), {name:"HandModelError"});
-      }
-    }
+
     stream = acquired;
     els.overlay.width = els.webcam.videoWidth || 640;
     els.overlay.height = els.webcam.videoHeight || 480;
     els.webcam.classList.add("is-playing");
     lastVideoTime = -1;
     enterExperience(true);
-    startLoop();
-    showToast("摄像头已开启 · 试试握拳与张开 ✦", 3600);
+    setStatus("摄像头已开启，正在加载手势识别…");
+    showToast("摄像头已开启 · 正在准备手势识别", 5000);
+
+    // 先显示摄像头和圣诞树，再加载识别模型，避免按钮一直没有反应。
+    const modelHint = setTimeout(() => {
+      if (!handLandmarker) setStatus("手势识别仍在加载，请稍等；圣诞树可以先触摸操作");
+    }, 15000);
+    loadHandModel().then(ok => {
+      clearTimeout(modelHint);
+      if (ok && stream) {
+        startLoop();
+        showToast("手势已就绪 · 试试握拳和张开 ✦", 3600);
+      }
+    });
   } catch (e) {
+    clearTimeout(permissionHint);
     stopCamera(acquired);
+    stream = null;
     els.webcam.srcObject = null;
+    els.cameraPanel.classList.remove("is-visible");
     console.error("Camera startup failed", e);
-    const message = e?.name === "HandModelError"
-      ? "手势识别加载失败或超时，请检查网络后刷新；也可以先用触摸操作。"
-      : cameraErrorMessage(e);
+    const message = cameraErrorMessage(e);
     setStatus(message, "error");
     showToast(message, 8000);
   } finally {
@@ -1302,7 +1324,7 @@ els.cameraToggle.addEventListener("click", () => {
   if (stream) {
     els.cameraPanel.classList.toggle("is-visible");
   } else {
-    setStatus(handLandmarker ? "点击开启摄像头" : "手势模型加载中…", handLandmarker ? "ready" : "");
+    setStatus(handLandmarker ? "点击开启摄像头" : "正在请求摄像头权限…", handLandmarker ? "ready" : "");
     startCamera();
   }
 });
@@ -1345,6 +1367,12 @@ function startLoop() {
   loopRunning = true;
 
   let lastInferenceAt = 0;
+  const inferenceCanvas = lowPower ? document.createElement("canvas") : null;
+  const inferenceContext = inferenceCanvas?.getContext("2d", { alpha: false });
+  if (inferenceCanvas) {
+    inferenceCanvas.width = 320;
+    inferenceCanvas.height = 240;
+  }
   function frame(t) {
     requestAnimationFrame(frame);
     if (!stream || !handLandmarker || viewerState.open || els.webcam.readyState < 2 || document.hidden) return;
@@ -1355,7 +1383,8 @@ function startLoop() {
 
     let results;
     try {
-      results = handLandmarker.detectForVideo(els.webcam, t);
+      if (inferenceContext) inferenceContext.drawImage(els.webcam, 0, 0, 320, 240);
+      results = handLandmarker.detectForVideo(inferenceCanvas || els.webcam, t);
     } catch (e) {
       console.error("detectForVideo", e);
       return;
