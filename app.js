@@ -1,7 +1,7 @@
 // ============================================================
 // app.js — MediaPipe 手势识别 + 全部 UI 交互
 // ============================================================
-import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto } from "./main.js";
+import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto } from "./main.js?v=20261205-iphone-fix";
 import { HandLandmarker, FilesetResolver } from "./vision_bundle.mjs";
 import { requestCamera, cameraErrorMessage, stopCamera } from "./camera.mjs";
 import { gesture, photos, bus } from "./store.js";
