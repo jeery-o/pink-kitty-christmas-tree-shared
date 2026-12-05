@@ -48,8 +48,9 @@ function radialTexture(inner = "rgba(255,255,255,0.95)", mid = "rgba(180,220,255
 /** 带相框 + 标题的照片贴图；图片异步加载完成后刷新 */
 function frameTexture(image, caption) {
   const c = document.createElement("canvas");
-  c.width = 512; c.height = 640;
+  c.width = LOW_POWER ? 256 : 512; c.height = LOW_POWER ? 320 : 640;
   const ctx = c.getContext("2d");
+  if (LOW_POWER) ctx.scale(0.5, 0.5);
   const drawFrame = (drawn) => {
     ctx.clearRect(0, 0, 512, 640);
     const g = ctx.createLinearGradient(0, 0, 512, 640);
@@ -76,7 +77,8 @@ function frameTexture(image, caption) {
   drawFrame(null);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = LOW_POWER ? 1 : 4;
+  if (LOW_POWER) tex.generateMipmaps = false;
   if (image) {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -161,7 +163,9 @@ function spiralTreePoint(i, total) {
 /* ============================================================
    三、发光粒子系统（GPU 插值，丝滑）
    ============================================================ */
-const PARTICLE_COUNT = matchMedia("(max-width: 700px)").matches ? 22000 : 40000;
+const LOW_POWER = matchMedia("(max-width: 700px), (pointer: coarse)").matches;
+const RENDER_DPR = Math.min(window.devicePixelRatio || 1, LOW_POWER ? 1 : 2);
+const PARTICLE_COUNT = LOW_POWER ? 9000 : 40000;
 
 const VERT = `
   attribute vec3 aTree;
@@ -255,7 +259,7 @@ function buildTreeParticles() {
   treeUniforms = {
     uSpread: { value: 0 },
     uTime: { value: 0 },
-    uDpr: { value: Math.min(window.devicePixelRatio || 1, 2) },
+    uDpr: { value: RENDER_DPR },
     uFade: { value: 1 },
   };
   const mat = new THREE.ShaderMaterial({
@@ -507,8 +511,13 @@ function updatePhotos(time, fade = 1) {
   }
 }
 
+let lastRenderAt = 0;
 function animate() {
   requestAnimationFrame(animate);
+  if (document.hidden) return;
+  const now = performance.now();
+  if (LOW_POWER && now - lastRenderAt < 33) return;
+  lastRenderAt = now;
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.getElapsedTime();
 
@@ -582,8 +591,8 @@ export function bootScene() {
 
   const canvas = document.getElementById("scene-canvas");
   topperTrigger = document.getElementById("dedication-trigger");
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_POWER, alpha: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(RENDER_DPR);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -623,7 +632,7 @@ export function bootScene() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight, false);
-    if (treeUniforms) treeUniforms.uDpr.value = Math.min(window.devicePixelRatio || 1, 2);
+    if (treeUniforms) treeUniforms.uDpr.value = RENDER_DPR;
   });
 
   animate();

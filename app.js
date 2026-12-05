@@ -8,6 +8,8 @@ import { gesture, photos, bus } from "./store.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
 
 const sharedMode = document.documentElement.dataset.shared === "true";
+const lowPower = matchMedia("(max-width: 700px), (pointer: coarse)").matches;
+let sharedLoading = false;
 
 console.log("✅ app.js loaded");
 
@@ -78,8 +80,6 @@ const els = {
 
 /* --------------------- 状态 --------------------- */
 let handLandmarker = null;
-let modelResolve;
-const modelReady = new Promise((res) => { modelResolve = res; });
 let modelOk = false;
 let stream = null;
 let loopRunning = false;
@@ -385,11 +385,9 @@ async function loadHandModel() {
     modelOk = false;
     setStatus("手势模型加载失败 · 请刷新重试或使用漫游模式", "error");
     showToast("手势模型加载失败，请刷新页面重试", 4500);
-  } finally {
-    modelResolve?.(modelOk);
   }
+  return modelOk;
 }
-loadHandModel();
 
 /* ============================================================
    三、手势分类
@@ -1048,6 +1046,7 @@ els.viewer.querySelector(".photo-viewer__backdrop").addEventListener("click", ()
    八、回忆面板（照片墙）
    ============================================================ */
 function renderMemory() {
+  if (sharedLoading) return;
   els.memoryList.innerHTML = "";
   photos.forEach((rec, i) => {
     const card = document.createElement("div");
@@ -1057,6 +1056,8 @@ function renderMemory() {
     const img = document.createElement("img");
     img.src = rec.src;
     img.alt = rec.caption;
+    img.loading = "lazy";
+    img.decoding = "async";
     card.appendChild(img);
 
     const idx = document.createElement("span");
@@ -1180,6 +1181,7 @@ async function restoreSharedPhotos() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const entries = await response.json();
     if (!Array.isArray(entries)) throw new Error("照片清单格式错误");
+    sharedLoading = true;
     for (const entry of entries.slice(0, 30)) {
       if (!entry || typeof entry.src !== "string" || !entry.src.trim()) continue;
       const src = new URL(entry.src, manifestUrl);
@@ -1187,8 +1189,10 @@ async function restoreSharedPhotos() {
       const rec = addPhoto(src.href, String(entry.caption || "圣诞回忆").slice(0, 80));
       rec.shared = true;
     }
+    sharedLoading = false;
     renderMemory();
   } catch (error) {
+    sharedLoading = false;
     console.warn("无法加载公开照片", error);
     showToast("公开照片暂时无法加载，请稍后刷新", 5000);
   }
@@ -1260,7 +1264,7 @@ async function startCamera() {
     if (!handLandmarker) {
       setStatus("摄像头已开启，正在准备手势识别…");
       showToast("摄像头已开启，正在准备手势识别…", 6000);
-      const ok = await Promise.race([modelReady, new Promise(resolve => setTimeout(() => resolve(false), 45000))]);
+      const ok = await Promise.race([loadHandModel(), new Promise(resolve => setTimeout(() => resolve(false), 45000))]);
       if (!ok || !handLandmarker) {
         throw Object.assign(new Error("model unavailable"), {name:"HandModelError"});
       }
@@ -1291,7 +1295,7 @@ async function startCamera() {
 els.startCamera.addEventListener("click", startCamera);
 els.startDemo.addEventListener("click", () => {
   enterExperience(false);
-  showToast("漫游模式 · 拖拽旋转，滚轮缩放，也可上传照片", 4200);
+  showToast(sharedMode ? "漫游模式 · 拖动旋转，双指缩放" : "漫游模式 · 拖拽旋转，滚轮缩放，也可上传照片", 4200);
 });
 
 els.cameraToggle.addEventListener("click", () => {
@@ -1340,10 +1344,13 @@ function startLoop() {
   if (loopRunning) return;
   loopRunning = true;
 
+  let lastInferenceAt = 0;
   function frame(t) {
     requestAnimationFrame(frame);
-    if (!stream || !handLandmarker || viewerState.open || els.webcam.readyState < 2) return;
+    if (!stream || !handLandmarker || viewerState.open || els.webcam.readyState < 2 || document.hidden) return;
     if (els.webcam.currentTime === lastVideoTime) return;
+    if (lowPower && t - lastInferenceAt < 80) return;
+    lastInferenceAt = t;
     lastVideoTime = els.webcam.currentTime;
 
     let results;
