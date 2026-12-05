@@ -7,6 +7,8 @@ import { requestCamera, cameraErrorMessage, stopCamera } from "./camera.mjs";
 import { gesture, photos, bus } from "./store.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
 
+const sharedMode = document.documentElement.dataset.shared === "true";
+
 console.log("✅ app.js loaded");
 
 /* --------------------- DOM --------------------- */
@@ -1067,12 +1069,14 @@ function renderMemory() {
     title.textContent = rec.caption;
     card.appendChild(title);
 
-    const del = document.createElement("button");
-    del.className = "memory-card__remove";
-    del.setAttribute("aria-label", "删除照片");
-    del.textContent = "×";
-    del.addEventListener("click", async (e) => { e.stopPropagation(); if (rec.key) { try { await photoDB("delete", rec.key); } catch { showToast("删除失败，请重试"); return; } } removePhoto(rec.id); });
-    card.appendChild(del);
+    if (!sharedMode && !rec.shared) {
+      const del = document.createElement("button");
+      del.className = "memory-card__remove";
+      del.setAttribute("aria-label", "删除照片");
+      del.textContent = "×";
+      del.addEventListener("click", async (e) => { e.stopPropagation(); if (rec.key) { try { await photoDB("delete", rec.key); } catch { showToast("删除失败，请重试"); return; } } removePhoto(rec.id); });
+      card.appendChild(del);
+    }
 
     const open = () => { closeMemory(); openViewer(rec); };
     card.addEventListener("click", open);
@@ -1142,8 +1146,9 @@ function attachStoredPhoto(record) {
   return rec;
 }
 async function addPhotos(files) {
+  if (sharedMode) return;
   const incoming = Array.from(files);
-  const list = incoming.slice(0, Math.max(0, 30 - photos.length));
+  const list = incoming.slice(0, Math.max(0, 30 - photos.filter(photo => !photo.shared).length));
   if (!list.length) { showToast("最多保存 30 张照片，请先删除一些照片", 5000); return; }
   let saved = 0, failed = 0, sessionOnly = 0;
   for (const [i, file] of list.entries()) {
@@ -1163,7 +1168,32 @@ async function restorePhotos() {
   try { (await photoDB("getAll")).slice(0, 30).forEach(attachStoredPhoto); }
   catch { showToast("无法读取本地相册，照片可能仅在当前会话可用", 5000); }
 }
-restorePhotos();
+if (!sharedMode) restorePhotos();
+
+// Photos listed in this file are part of the published site, so every visitor
+// sees them. Visitor uploads above stay private in this browser's IndexedDB.
+async function restoreSharedPhotos() {
+  try {
+    const manifestUrl = new URL("./photos/manifest.json", import.meta.url);
+    const response = await fetch(manifestUrl);
+    if (response.status === 404) return;
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const entries = await response.json();
+    if (!Array.isArray(entries)) throw new Error("照片清单格式错误");
+    for (const entry of entries.slice(0, 30)) {
+      if (!entry || typeof entry.src !== "string" || !entry.src.trim()) continue;
+      const src = new URL(entry.src, manifestUrl);
+      if (src.origin !== location.origin) continue;
+      const rec = addPhoto(src.href, String(entry.caption || "圣诞回忆").slice(0, 80));
+      rec.shared = true;
+    }
+    renderMemory();
+  } catch (error) {
+    console.warn("无法加载公开照片", error);
+    showToast("公开照片暂时无法加载，请稍后刷新", 5000);
+  }
+}
+if (sharedMode) restoreSharedPhotos();
 
 els.dropzone.addEventListener("click", () => els.fileInput.click());
 els.fileInput.addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
@@ -1356,3 +1386,4 @@ document.addEventListener("keydown", (e) => {
 });
 
 console.log("✅ 全部交互已绑定");
+

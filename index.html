@@ -1,11 +1,16 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-shared="true">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#030b08">
-<title>粉色星光 · Kitty 圣诞树</title>
+<title>粉色星光 · Kitty 圣诞树 · 照片分享</title>
 <link rel="stylesheet" href="./styles.css">
+<style>
+  /* The shared page is a fixed gallery. Uploads remain available on index.html. */
+  .dropzone { display: none !important; }
+  .photo-viewer__caption { display: none !important; }
+</style>
 
 <!-- Three.js 模块映射：全部指向本地 vendor，彻底摆脱 CDN，离线可用 -->
 <script type="importmap">
@@ -189,7 +194,7 @@
         <input type="file" id="memory-file" accept="image/*" multiple hidden>
       </div>
 
-      <div class="privacy-note">照片仅保存在此设备的浏览器，不会上传。清除浏览器数据后可能丢失。</div><div class="memory-list-head">
+      <div class="privacy-note">这是公开分享相册。照片已固定在这棵树上，访客只能观看，不能在此页增删。</div><div class="memory-list-head">
         <span>已收藏的瞬间</span>
         <span><span id="memory-count">00</span> 张</span>
       </div>
@@ -287,7 +292,7 @@
       <span class="welcome-card__tip-icon">◉</span>
       <div><b>想安静看树？</b>点右上角「净屏观赏」，所有提示都会隐去，只留星光、照片与心愿。再点一次或按 P 返回。</div>
     </div>
-    <div class="welcome-card__foot">照片丢进项目根目录就会自动上树 · 摄像头画面只在本机处理</div>
+    <div class="welcome-card__foot">公开照片已挂在树上 · 摄像头画面只在本机处理</div>
   </aside>
 
   <!-- ============ 净屏观赏：退出按钮（仅净屏态显示） ============ -->
@@ -335,7 +340,7 @@
 
       <div class="intro__guide">
         <span class="intro__guide-tag"> newcomers · 第一次来</span>
-        <p>进去后，右上角 <b>◉ 净屏观赏</b> 可一键收起所有提示，只留星光与照片；<b>回忆</b> 上传照片，<b>训练师</b> 可教它认得你的手势。</p>
+        <p>进去后，右上角 <b>◉ 净屏观赏</b> 可一键收起所有提示，只留星光与照片；<b>回忆</b> 可查看公开照片，<b>训练师</b> 可教它认得你的手势。</p>
       </div>
 
       <div class="privacy"><span>✦</span>点击树顶 Kitty 查看或编辑心里话 · 摄像头画面仅在本机处理</div>
@@ -353,3 +358,4 @@
 <script type="module" src="./app.js"></script>
 </body>
 </html>
+
