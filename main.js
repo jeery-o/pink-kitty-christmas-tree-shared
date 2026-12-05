@@ -566,7 +566,7 @@ function animate() {
   const visible = topperCameraPoint.z < 0 && topperScreenPoint.z < 1 && Math.abs(topperScreenPoint.x) < 1.1 && Math.abs(topperScreenPoint.y) < 1.1;
   topperTrigger.style.visibility = visible ? "visible" : "hidden";
   if (visible) {
-    const screenSize = Math.max(48, Math.min(150, window.innerHeight * camera.projectionMatrix.elements[5] * treeRoot.scale.x / -topperCameraPoint.z));
+    const screenSize = Math.max(matchMedia("(max-width: 700px)").matches ? 82 : 48, Math.min(150, window.innerHeight * camera.projectionMatrix.elements[5] * treeRoot.scale.x / -topperCameraPoint.z));
     topperTrigger.style.left = `${(topperScreenPoint.x * 0.5 + 0.5) * window.innerWidth}px`;
     topperTrigger.style.top = `${(-topperScreenPoint.y * 0.5 + 0.5) * window.innerHeight}px`;
     topperTrigger.style.width = topperTrigger.style.height = `${screenSize}px`;
