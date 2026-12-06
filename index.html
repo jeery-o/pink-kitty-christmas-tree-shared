@@ -355,7 +355,44 @@
 
 </main>
 
-<script type="module" src="./app.js?v=20261205-iphone-fix"></script>
+<script>
+(() => {
+  const state = window.__kittyCamera = { promise: null, stream: null };
+  const status = document.getElementById("load-status-text");
+  const label = document.getElementById("start-camera-label");
+  const start = () => {
+    if (state.promise || state.stream) return;
+    if (label) label.textContent = "正在请求权限…";
+    if (status) status.textContent = "请在 Safari 弹窗中点「允许」";
+    if (!navigator.mediaDevices?.getUserMedia) {
+      if (status) status.textContent = "Safari 无法调用摄像头，请确认用 HTTPS 打开此网页";
+      if (label) label.textContent = "开启摄像头";
+      return;
+    }
+    state.promise = navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "user" }, width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false
+    });
+    state.promise.then(stream => {
+      state.stream = stream;
+      if (status) status.textContent = "摄像头已允许，正在进入圣诞树…";
+    }, error => {
+      state.promise = null;
+      if (label) label.textContent = "重新开启摄像头";
+      if (status) status.textContent = error?.name === "NotAllowedError"
+        ? "摄像头被拒绝：请在 Safari 网站设置中允许摄像头"
+        : "摄像头启动失败：" + (error?.name || "请刷新后重试");
+    });
+    setTimeout(() => {
+      if (state.promise && !state.stream && status)
+        status.textContent = "若没有授权弹窗，请检查 Safari 网站设置里的摄像头权限";
+    }, 8000);
+  };
+  document.getElementById("start-camera")?.addEventListener("click", start, { capture: true });
+  document.getElementById("camera-toggle")?.addEventListener("click", start, { capture: true });
+})();
+</script>
+<script type="module" src="./app.js?v=20261206-camera-bootstrap"></script>
 </body>
 </html>
 

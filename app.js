@@ -1,7 +1,7 @@
 // ============================================================
 // app.js — MediaPipe 手势识别 + 全部 UI 交互
 // ============================================================
-import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto } from "./main.js?v=20261205-iphone-fix";
+import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto } from "./main.js?v=20261206-camera-bootstrap";
 import { HandLandmarker, FilesetResolver } from "./vision_bundle.mjs";
 import { requestCamera, cameraErrorMessage, stopCamera } from "./camera.mjs";
 import { gesture, photos, bus } from "./store.js";
@@ -1270,7 +1270,7 @@ async function startCamera() {
   // 权限请求必须直接由点击触发，不能先等待模型。
   let acquired = null;
   try {
-    acquired = await requestCamera(navigator.mediaDevices);
+    acquired = await (window.__kittyCamera?.promise || requestCamera(navigator.mediaDevices));
     clearTimeout(permissionHint);
     els.webcam.srcObject = acquired;
     els.cameraPanel.classList.add("is-visible");
@@ -1301,6 +1301,7 @@ async function startCamera() {
   } catch (e) {
     clearTimeout(permissionHint);
     stopCamera(acquired);
+    if (window.__kittyCamera) { window.__kittyCamera.promise = null; window.__kittyCamera.stream = null; }
     stream = null;
     els.webcam.srcObject = null;
     els.cameraPanel.classList.remove("is-visible");
@@ -1315,6 +1316,7 @@ async function startCamera() {
 }
 
 els.startCamera.addEventListener("click", startCamera);
+if (window.__kittyCamera?.promise) startCamera();
 els.startDemo.addEventListener("click", () => {
   enterExperience(false);
   showToast(sharedMode ? "漫游模式 · 拖动旋转，双指缩放" : "漫游模式 · 拖拽旋转，滚轮缩放，也可上传照片", 4200);
